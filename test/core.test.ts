@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { LogHistory, actOfArea, parseLine } from '../src/core/log.ts';
 import { groupBuilds, parseBuildFile, stripMarkup } from '../src/core/build.ts';
 import { gemName } from '../src/core/names.ts';
-import { extraPassives, generateTips } from '../src/core/tips.ts';
-import { allocate, finishPreviousPhases, newProgress, reachAct, setPhase, splitPassives, splitSupports, tipStatuses, toggleDone } from '../src/core/progress.ts';
+import { generateTips } from '../src/core/tips.ts';
+import { finishPreviousPhases, newProgress, reachAct, setPhase, splitSupports, tipStatuses, toggleDone } from '../src/core/progress.ts';
 
 const P = '2026/12/28 22:44:41 857482375 3ef23181 [INFO Client 38776] ';
 const level = (name: string, n: number) => parseLine(`${P}: ${name} (Witch) is now level ${n}`)!;
@@ -17,12 +17,10 @@ const item = (name: string, lv: number, x = 0) => ({ inventory_id: 'Flask1', slo
 
 const build = groupBuilds([
   file(2, {
-    passives: [{ id: 'a' }, { id: 'c' }],
     skills: [{ ...gem('SkillGemArsonist', 6), support_skills: [gem('SupportGemScattershotTwo')] }, gem('SkillGemPainOffering', 14)],
     inventory_slots: [item('Giant Life', 23), item('Mana', 16, 1)],
   }),
   file(1, {
-    passives: ['a', 'b', 'b'],
     skills: [{ ...gem('SkillGemArsonist', 6), support_skills: [gem('SupportGemScattershot')] }, gem('SkillGemContagion')],
     inventory_slots: [item('Life', 16), item('Mana', 16, 1)],
   }),
@@ -31,8 +29,8 @@ const tips = generateTips(build);
 const find = (id: string) => tips.find((t) => t.id === id);
 
 test('lê level-up e área, e ignora chat que imita o jogo', () => {
-  assert.deepEqual(level('Heroi', 27), { type: 'level', time: '2026/12/28 22:44:41', name: 'Heroi', className: 'Witch', level: 27 });
-  assert.deepEqual(area('G2_6'), { type: 'area', time: '2026/12/28 22:44:41', id: 'G2_6', act: 2 });
+  assert.deepEqual(level('Heroi', 27), { type: 'level', name: 'Heroi', className: 'Witch', level: 27 });
+  assert.deepEqual(area('G2_6'), { type: 'area', id: 'G2_6', act: 2 });
   assert.equal(parseLine(`${P}#Troll: : Heroi (Witch) is now level 99`), null);
   assert.equal(parseLine(`${P}: Heroi has been slain.`), null);
 });
@@ -49,10 +47,9 @@ test('histórico separa personagens e lembra o ato de cada um', () => {
   assert.deepEqual(history.list().map((c) => [c.name, c.level, c.act]), [['Eu', 17, 2], ['Amigo', 3, 1]]);
 });
 
-test('agrupa os arquivos em uma build ordenada por ato, sem passivas repetidas', () => {
+test('agrupa os arquivos em uma build ordenada por ato', () => {
   assert.deepEqual(build.phases.map((p) => p.act), [1, 2]);
   assert.equal(build.name, 'X');
-  assert.deepEqual(build.phases[0]!.passives, ['a', 'b']);
 });
 
 test('arquivo inválido dá erro', () => {
@@ -70,9 +67,6 @@ test('limpa marcação aninhada e nomes de gemas', () => {
 test('gera dicas só do que muda entre fases', () => {
   assert.partialDeepStrictEqual(find('Act 2 - X|supports:Metadata/Items/Gems/SkillGemArsonist'), { kind: 'supports', add: ['Multishot II'], remove: ['Multishot I'], minLevel: 6 });
   assert.partialDeepStrictEqual(find('Act 2 - X|skill:Metadata/Items/Gems/SkillGemContagion'), { kind: 'skill-remove' });
-  assert.partialDeepStrictEqual(find('Act 2 - X|passive:c'), { kind: 'passive-add' });
-  assert.partialDeepStrictEqual(find('Act 2 - X|passive:b'), { kind: 'passive-remove' });
-  assert.equal(find('Act 2 - X|passive:a'), undefined);
   assert.partialDeepStrictEqual(find('Act 2 - X|item:Flask1:0'), { name: 'Giant Life', mods: ['Mod'], minLevel: 23 });
   assert.equal(find('Act 2 - X|item:Flask1:1'), undefined);
   assert.partialDeepStrictEqual(find('Act 1 - X|supports:Metadata/Items/Gems/SkillGemArsonist'), { add: ['Multishot I'], remove: [] });
@@ -121,35 +115,4 @@ test('concluir atos anteriores não mexe no atual', () => {
 test('progresso da versão 0.1 mantém os suportes marcados', () => {
   const p = splitSupports({ ...newProgress(), done: ['A|skill:x', 'A|passives'] });
   assert.deepEqual(p.done, ['A|skill:x', 'A|passives', 'A|supports:x']);
-});
-
-test('lê passivas do log a partir do primeiro level-up do personagem', () => {
-  const at = (time: string, text: string) => parseLine(`2026/12/28 ${time} 1 f4ab5b1d [INFO Client 1] ${text}`)!;
-  const took = (time: string, id: string) => at(time, `Successfully allocated passive skill id: ${id}, name: Nome, com vírgula`);
-  const history = new LogHistory();
-  for (const e of [took('10:00:00', 'outro'), at('10:00:01', ': Eu (Witch) is now level 2'), took('10:00:02', 'a'), took('10:00:03', 'spell_2__')]) history.add(e);
-  assert.deepEqual(history.passivesOf('Eu', '').map((p) => p.id), ['a', 'spell_2__']);
-  assert.deepEqual(history.passivesOf('Eu', '2026/12/28 10:00:02').map((p) => p.id), ['spell_2__']);
-  assert.deepEqual(history.passivesOf('Ninguém', ''), []);
-});
-
-test('passiva alocada é marcada sozinha, e a de fora da build vira extra', () => {
-  const start = reachAct(newProgress(), build, 2);
-  let p = allocate(start, tips, [{ id: 'a', time: '1' }, { id: 'c', time: '2' }, { id: 'zzz', time: '3' }]);
-  assert.deepEqual(p.done, ['Act 1 - X|passive:a', 'Act 2 - X|passive:c']);
-  assert.equal(p.passivesUntil, '3');
-  assert.deepEqual(extraPassives(build, p.phase, p.passives).map((t) => t.id), ['extra:zzz']);
-  p = allocate(toggleDone(p, 'extra:zzz'), tips, [{ id: 'zzz', time: '4' }]);
-  assert.ok(!p.done.includes('extra:zzz'));
-  assert.equal(allocate(p, tips, []), p);
-});
-
-test('passiva de uma fase futura não é extra', () => {
-  assert.deepEqual(extraPassives(build, 0, ['c']), []);
-  assert.deepEqual(extraPassives(build, 1, ['b']).map((t) => t.id), ['extra:b']);
-});
-
-test('progresso da versão 0.2 mantém as passivas do ato marcadas', () => {
-  const p = splitPassives({ ...newProgress(), done: ['Act 1 - X|passives'] }, build, tips);
-  assert.deepEqual(p.done.toSorted(), ['Act 1 - X|passive:a', 'Act 1 - X|passive:b']);
 });

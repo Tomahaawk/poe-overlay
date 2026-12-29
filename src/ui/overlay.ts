@@ -1,16 +1,17 @@
 import { UI } from '../core/i18n.ts';
-import { CATEGORIES, type Category } from '../core/tips.ts';
+import { CATEGORIES } from '../core/tips.ts';
 import type { Api, OverlayState, TipItem } from '../shared.ts';
 
 declare const api: Api;
 
+const TABS = [...CATEGORIES, 'passives'] as const;
 const LOCKED_TIPS = 4;
 const LOCKED_DETAILS = 3;
 const NOTICE_MS = 6000;
 const panel = document.querySelector<HTMLElement>('#panel')!;
 
 let state: OverlayState;
-let category: Category = 'skills';
+let category: (typeof TABS)[number] = 'skills';
 let viewed = 0;
 let notice: { tip: TipItem; done: boolean } | null = null;
 let noticeTimer: number | undefined;
@@ -56,8 +57,8 @@ function tipNode(tip: TipItem, detailLimit = Infinity): HTMLElement {
   return node;
 }
 
-function section(title: string, tips: TipItem[], hint = ''): HTMLElement[] {
-  return tips.length ? [el('h2', '', `${title} (${tips.length})`), ...(hint ? [el('p', 'hint', hint)] : []), ...tips.map((tip) => tipNode(tip))] : [];
+function section(title: string, tips: TipItem[]): HTMLElement[] {
+  return tips.length ? [el('h2', '', `${title} (${tips.length})`), ...tips.map((tip) => tipNode(tip))] : [];
 }
 
 function header(): HTMLElement {
@@ -86,7 +87,7 @@ function actRow(): HTMLElement {
 }
 
 function categoryRow(tips: TipItem[]): HTMLElement {
-  return el('nav', 'tabs', ...CATEGORIES.map((name) => {
+  return el('nav', 'tabs', ...TABS.map((name) => {
     const count = tips.filter((tip) => tip.category === name && isOpen(tip)).length;
     const children = [UI[state.language][name], ...badge(count)];
     const className = name === category ? 'selected' : '';
@@ -97,7 +98,14 @@ function categoryRow(tips: TipItem[]): HTMLElement {
   }));
 }
 
+/** O planner do jogo já destaca as passivas na árvore; o painel só ensina a abri-lo. */
+function plannerGuide(): HTMLElement {
+  const t = UI[state.language];
+  return el('p', 'guide', t.planner, el('b', '', state.phases[viewed]?.fileName ?? ''), t.plannerResult);
+}
+
 function lockedBody(tips: TipItem[]): HTMLElement[] {
+  if (category === 'passives') return [plannerGuide()];
   const t = UI[state.language];
   const open = tips.filter(isOpen);
   const next = tips.find((tip) => tip.status === 'level');
@@ -113,22 +121,17 @@ function lockedBody(tips: TipItem[]): HTMLElement[] {
   ];
 }
 
-function unlockedBody(phaseTips: TipItem[]): HTMLElement[] {
+function unlockedBody(tips: TipItem[]): HTMLElement[] {
   const t = UI[state.language];
-  // As sobras dizem respeito ao personagem agora, então só aparecem na fase atual.
-  const extras = category === 'passives' && viewed === state.phase ? state.extras : [];
-  const pendingExtras = extras.filter(isOpen);
-  const tips = [...phaseTips, ...extras.filter((tip) => !isOpen(tip))];
   const withStatus = (status: TipItem['status']) => tips.filter((tip) => tip.status === status);
   const nodes: HTMLElement[] = [];
   if (viewed !== state.phase) nodes.push(button('wide', () => api.setPhase(viewed), t.moveHere));
-  if (category === 'passives') nodes.push(el('p', 'hint', `${t.planner} "${state.phases[viewed]?.fileName ?? ''}"`));
+  if (category === 'passives') return [...nodes, plannerGuide()];
   if (!tips.length) nodes.push(el('p', 'hint', t.empty));
   else if (!withStatus('open').length && !withStatus('level').length) nodes.push(el('p', 'hint', t.allDone));
   nodes.push(
     ...section(t.open, withStatus('open')),
     ...section(t.later, withStatus('level')),
-    ...section(t.extra, pendingExtras, t.extraHint),
     ...section(t.done, withStatus('done')),
     ...section(t.replaced, withStatus('replaced')),
   );

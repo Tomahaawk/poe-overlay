@@ -5,8 +5,8 @@ import { groupBuilds, parseBuildFile, type Build, type ParsedFile } from '../cor
 import { tipText } from '../core/i18n.ts';
 import { isSafeShortcut } from '../core/keys.ts';
 import { LogHistory, parseLine } from '../core/log.ts';
-import { allocate, finishPreviousPhases, newProgress, reachAct, setPhase, splitPassives, tipStatuses, toggleDone, type Progress } from '../core/progress.ts';
-import { categoryOf, extraPassives, generateTips, type Tip } from '../core/tips.ts';
+import { finishPreviousPhases, newProgress, reachAct, setPhase, tipStatuses, toggleDone, type Progress } from '../core/progress.ts';
+import { categoryOf, generateTips, type Tip } from '../core/tips.ts';
 import type { OverlayState, SettingsForm, SettingsState, TipItem } from '../shared.ts';
 import { findLog } from './detect.ts';
 import { loadConfig, saveConfig, type Config } from './store.ts';
@@ -49,8 +49,7 @@ function overlayState(): OverlayState {
   const current = build();
   const level = history.get(config.character)?.level ?? 1;
   const saved = progress();
-  const extras = current ? extraPassives(current, saved.phase, saved.passives) : [];
-  const statuses = tipStatuses([...tips, ...extras], saved, level);
+  const statuses = tipStatuses(tips, saved, level);
   const item = (tip: Tip): TipItem => ({
     ...tipText(tip, config.language), id: tip.id, minLevel: tip.minLevel, category: categoryOf(tip), status: statuses.get(tip.id)!,
   });
@@ -67,7 +66,6 @@ function overlayState(): OverlayState {
       tips: tips.filter((tip) => tip.phase === index).map(item),
     })) ?? [],
     phase: saved.phase,
-    extras: extras.map(item),
   };
 }
 
@@ -104,7 +102,6 @@ async function loadLog(): Promise<void> {
       history.add(event);
       if (!live) continue;
       if (event.type === 'area') changeProgress((p, b) => reachAct(p, b, event.act));
-      else if (event.type === 'passive') changeProgress((p) => allocate(p, tips, [event]));
       else changed = true;
     }
     if (changed) render();
@@ -120,13 +117,10 @@ async function loadLog(): Promise<void> {
   next.follow();
 }
 
-/** Aplica ao progresso o que aconteceu no log enquanto o app não estava acompanhando. */
+/** Avança para o ato que o personagem alcançou enquanto o app não estava acompanhando. */
 function catchUp(): void {
   const act = history.get(config.character)?.act ?? null;
-  changeProgress((p, b) => {
-    const current = splitPassives(reachAct(p, b, act), b, tips);
-    return allocate(current, tips, history.passivesOf(config.character, current.passivesUntil));
-  });
+  changeProgress((p, b) => reachAct(p, b, act));
   render();
 }
 

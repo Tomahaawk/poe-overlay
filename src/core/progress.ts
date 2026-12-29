@@ -1,21 +1,17 @@
 import type { Build } from './build.ts';
-import { extraId, type Tip } from './tips.ts';
+import type { Tip } from './tips.ts';
 
 export interface Progress {
   phase: number;
   /** Maior ato já visto; só um ato maior avança a fase, então a escolha manual é respeitada. */
   seenAct: number;
   done: string[];
-  /** Passivas que o log mostrou sendo alocadas. */
-  passives: string[];
-  /** Horário da última passiva lida, para não remarcar o que o jogador desmarcou. */
-  passivesUntil: string;
 }
 
 /** `level`: espera um nível maior. `replaced`: uma dica mais nova já cobre o mesmo assunto. */
 export type TipStatus = 'open' | 'level' | 'done' | 'replaced';
 
-export const newProgress = (): Progress => ({ phase: 0, seenAct: 0, done: [], passives: [], passivesUntil: '' });
+export const newProgress = (): Progress => ({ phase: 0, seenAct: 0, done: [] });
 
 export function reachAct(progress: Progress, build: Build, act: number | null): Progress {
   if (act === null || act <= progress.seenAct) return progress;
@@ -55,29 +51,6 @@ export function tipStatuses(tips: Tip[], progress: Progress, level: number): Map
     if (available.some((newer) => replaces(newer, tip))) return [tip.id, 'replaced'];
     return [tip.id, tip.minLevel > level ? 'level' : 'open'];
   }));
-}
-
-export function allocate(progress: Progress, tips: Tip[], events: { id: string; time: string }[]): Progress {
-  const last = events.at(-1);
-  if (!last) return progress;
-  const ids = new Set(events.map((event) => event.id));
-  const taken = tips.filter((tip) => tip.kind === 'passive-add' && ids.has(tip.passiveId)).map((tip) => tip.id);
-  const extras = new Set([...ids].map(extraId));
-  return {
-    ...progress,
-    done: [...new Set([...progress.done.filter((id) => !extras.has(id)), ...taken])],
-    passives: [...new Set([...progress.passives, ...ids])],
-    passivesUntil: last.time,
-  };
-}
-
-/** Até a versão 0.2, cada fase tinha uma única dica de passivas; marca as que ela representava. */
-export function splitPassives(progress: Progress, build: Build, tips: Tip[]): Progress {
-  const finished = build.phases.flatMap((phase, index) => (progress.done.includes(`${phase.id}|passives`) ? [index] : []));
-  if (!finished.length) return progress;
-  const legacy = new Set(finished.map((index) => `${build.phases[index]!.id}|passives`));
-  const split = tips.filter((tip) => finished.includes(tip.phase) && tip.subject.startsWith('passive:')).map((tip) => tip.id);
-  return { ...progress, done: [...new Set([...progress.done.filter((id) => !legacy.has(id)), ...split])] };
 }
 
 /** Até a versão 0.1, os suportes faziam parte da dica da skill; preserva o que já foi marcado. */

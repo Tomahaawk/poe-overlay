@@ -7,7 +7,6 @@ export interface Phase {
   id: string;
   name: string;
   act: number | null;
-  passives: string[];
   skills: Skill[];
   items: Item[];
 }
@@ -70,7 +69,6 @@ export function parseBuildFile(fileName: string, content: string): ParsedFile {
       id: fileName.replace(/\.build$/i, ''),
       name,
       act: act ? Number(act[1]) : null,
-      passives: [...new Set(list(raw.passives).map((p) => parseGem(p)?.id).filter((id) => id !== undefined))],
       skills: list(raw.skills).flatMap((value) => {
         const gem = parseGem(value);
         if (!gem) return [];

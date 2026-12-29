@@ -15,7 +15,6 @@ export interface OverlayState {
   phases: { label: string; fileName: string; tips: TipItem[] }[];
   /** Fase em que o personagem está, que pode não ser a que o jogador está vendo. */
   phase: number;
-  extras: TipItem[];
 }
 
 export interface SettingsForm {

@@ -1,6 +1,6 @@
 # PoE Overlay
 
-Overlay para Path of Exile 2 que mostra o que fazer agora para seguir uma build: gemas, suportes, itens e passivas da fase atual.
+Overlay para Path of Exile 2 que mostra o que fazer agora para seguir uma build: gemas, suportes e itens da fase atual. Para as passivas, ele mostra como abrir o Build Planner do jogo, que destaca na árvore o que selecionar.
 
 Ele lê o log do jogo (`Client.txt`) e os arquivos `.build`. Os dados ficam no seu PC, e nenhum comando é enviado ao jogo.
 
@@ -19,7 +19,7 @@ Ele lê o log do jogo (`Client.txt`) e os arquivos `.build`. Os dados ficam no s
 
 Com o painel liberado, escolha o ato e a aba (Skills, Suportes, Equipamentos ou Passivas). Clicar numa dica marca como feita; clicar de novo desmarca. Ao travar, o painel volta ao ato atual e mantém a aba escolhida.
 
-Para recomeçar, use **Resetar progresso** nas configurações. Ele apaga as dicas marcadas do personagem na build atual e lê de novo o ato e as passivas do log.
+Para recomeçar, use **Resetar progresso** nas configurações. Ele apaga as dicas marcadas do personagem na build atual e lê de novo o ato do log.
 
 Abrir o `.exe` de novo também mostra as configurações.
 
@@ -27,7 +27,7 @@ Abrir o `.exe` de novo também mostra as configurações.
 
 - Só entende o log do jogo em inglês.
 - O log não diz quais gemas e itens você equipou, então essas dicas são marcadas à mão.
-- As passivas são marcadas sozinhas quando você as pega, mas o log não mostra remoções nem de qual personagem é a passiva. Se você remover uma ou jogar com outro personagem, corrija à mão.
+- O log registra uma passiva já no clique, mesmo que você cancele. Por isso o app não acompanha as passivas.
 - A fase avança ao entrar em um ato novo. Se você jogar com outro personagem enquanto o app acompanha o principal, abra o ato certo e clique em **Estou neste ato**.
 - Gemas adicionadas em patches futuros podem aparecer com o nome aproximado até a tabela ser atualizada com `scripts/update-gems.mjs`.
 
@@ -35,6 +35,6 @@ Abrir o `.exe` de novo também mostra as configurações.
 
 `npm install`, depois `npm start` para rodar, `npm test` para testar e `npm run dist` para gerar o `.exe` em `release/`. Se o Electron não abrir, rode `node node_modules/electron/install.js`.
 
-Os nomes e efeitos das passivas vêm da [exportação oficial da GGG](https://github.com/grindinggear/poe2-skilltree-export), versão 1.0.1; atualize com `scripts/update-passives.mjs`. Os nomes das gemas vêm do [RePoE](https://github.com/repoe-fork/poe2) (licença MIT), exportação da versão 1.0.1.2.2 do jogo.
+Os nomes das gemas vêm do [RePoE](https://github.com/repoe-fork/poe2) (licença MIT), exportação da versão 1.0.1.2.2 do jogo.
 
 Não é afiliado à Grinding Gear Games nem ao Mobalytics.

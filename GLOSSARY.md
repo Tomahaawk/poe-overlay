@@ -29,12 +29,8 @@ A **Fase** em que o **Personagem Ativo** está, que pode ser diferente da **Fase
 _Avoid_: Fase vista, ato selecionado
 
 **Categoria**:
-O tipo de assunto de uma **Dica**: skills, suportes, equipamentos ou passivas.
+O tipo de assunto de uma **Dica**: skills, suportes ou equipamentos. As passivas não têm **Dicas**: ficam com o **Planner Nativo**.
 _Avoid_: Aba, seção
-
-**Passiva Extra**:
-Uma passiva que o **Personagem Ativo** pegou e que nem a **Fase Atual** nem as seguintes usam.
-_Avoid_: Passiva errada
 
 **Dica Atrasada**:
 Uma **Dica** de uma **Fase** anterior que o jogador ainda não marcou como feita.

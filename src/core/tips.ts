@@ -1,20 +1,17 @@
 import type { Build, Gem, Item, Phase, Skill } from './build.ts';
 import { gemName } from './names.ts';
-import { byImportance } from './passives.ts';
 
 export type TipBody =
-  | { kind: 'passive-add' | 'passive-remove' | 'passive-extra'; passiveId: string }
   | { kind: 'skill-add'; gem: string }
   | { kind: 'skill-remove'; gem: string }
   | { kind: 'supports'; gem: string; add: string[]; remove: string[] }
   | { kind: 'item'; slot: string; name: string; mods: string[] };
 
-export const CATEGORIES = ['skills', 'supports', 'items', 'passives'] as const;
+export const CATEGORIES = ['skills', 'supports', 'items'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 const CATEGORY: Record<TipBody['kind'], Category> = {
   'skill-add': 'skills', 'skill-remove': 'skills', supports: 'supports', item: 'items',
-  'passive-add': 'passives', 'passive-remove': 'passives', 'passive-extra': 'passives',
 };
 export const categoryOf = (tip: TipBody): Category => CATEGORY[tip.kind];
 
@@ -60,12 +57,6 @@ function skillTips(phase: Phase, previous: Phase | undefined): Draft[] {
 function phaseTips(phase: Phase, index: number, previous: Phase | undefined): Tip[] {
   const tips = skillTips(phase, previous);
 
-  const oldPassives = previous?.passives ?? [];
-  const passiveTip = (kind: 'passive-add' | 'passive-remove') => (passiveId: string) =>
-    tips.push({ kind, passiveId, minLevel: 0, subject: `passive:${passiveId}` });
-  oldPassives.filter((id) => !phase.passives.includes(id)).sort(byImportance).forEach(passiveTip('passive-remove'));
-  phase.passives.filter((id) => !oldPassives.includes(id)).sort(byImportance).forEach(passiveTip('passive-add'));
-
   for (const item of phase.items) {
     const old = previous?.items.find((i) => slotKey(i) === slotKey(item));
     if (old?.name === item.name && old.mods.join('\n') === item.mods.join('\n')) continue;
@@ -83,13 +74,3 @@ function phaseTips(phase: Phase, index: number, previous: Phase | undefined): Ti
 export function generateTips(build: Build): Tip[] {
   return build.phases.flatMap((phase, index) => phaseTips(phase, index, build.phases[index - 1]));
 }
-
-/** Passivas que o jogador pegou e que nem a fase atual nem as seguintes usam. */
-export function extraPassives(build: Build, phase: number, allocated: string[]): Tip[] {
-  const planned = new Set(build.phases.slice(phase).flatMap((p) => p.passives));
-  return allocated.filter((id) => !planned.has(id)).sort(byImportance).map((passiveId) => ({
-    kind: 'passive-extra', passiveId, id: extraId(passiveId), phase, minLevel: 0, subject: extraId(passiveId),
-  }));
-}
-
-export const extraId = (passiveId: string) => `extra:${passiveId}`;
