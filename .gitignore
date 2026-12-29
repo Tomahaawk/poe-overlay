@@ -1,0 +1,16 @@
+# Dependências e saídas
+node_modules/
+dist/
+release/
+*.log
+*.tmp
+
+# Builds baixadas do Mobalytics pertencem aos autores
+*.build
+
+# Arquivos locais
+.env*
+.claude/settings.local.json
+.vscode/
+.idea/
+Thumbs.db
