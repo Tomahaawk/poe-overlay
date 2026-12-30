@@ -1,6 +1,7 @@
 import type { CharacterSummary } from './core/log.ts';
 import type { Language, TipText } from './core/i18n.ts';
 import type { TipStatus } from './core/progress.ts';
+import type { PanelSize } from './core/size.ts';
 import type { Category } from './core/tips.ts';
 
 export type TipItem = TipText & { id: string; minLevel: number; category: Category; status: TipStatus };
@@ -8,6 +9,7 @@ export type TipItem = TipText & { id: string; minLevel: number; category: Catego
 export interface OverlayState {
   language: Language;
   unlocked: boolean;
+  size: PanelSize;
   unlockKey: string;
   problem: 'setup' | 'noLog' | null;
   character: string;
@@ -40,6 +42,9 @@ export interface Api {
   overlayReady(): void;
   onOverlay(listener: (state: OverlayState) => void): void;
   setHeight(height: number): void;
+  /** `null` volta ao tamanho padrão. */
+  resize(size: PanelSize | null): void;
+  saveSize(): void;
   toggleTip(id: string): void;
   setPhase(phase: number): void;
   clearLate(): void;

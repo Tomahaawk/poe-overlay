@@ -6,15 +6,14 @@ import { tipText } from '../core/i18n.ts';
 import { isSafeShortcut } from '../core/keys.ts';
 import { LogHistory, parseLine } from '../core/log.ts';
 import { applyPoints, finishPreviousPhases, newProgress, reachAct, setPhase, tipStatuses, toggleDone, type Progress } from '../core/progress.ts';
+import { DEFAULT_MAX_HEIGHT, DEFAULT_SIZE, clampSize, type PanelSize } from '../core/size.ts';
 import { categoryOf, generateTips, type Tip } from '../core/tips.ts';
 import type { OverlayState, SettingsForm, SettingsState, TipItem } from '../shared.ts';
 import { findLog } from './detect.ts';
 import { loadConfig, saveConfig, type Config } from './store.ts';
 import { Tail } from './tail.ts';
 
-const WIDTH = 380;
 const MARGIN = 16;
-const MAX_HEIGHT = 640;
 
 let config: Config;
 let configPath: string;
@@ -30,6 +29,8 @@ let tail: Tail | null = null;
 let logFound = false;
 
 const build = () => builds.find((b) => b.id === config.buildId);
+const workArea = () => screen.getDisplayMatching(overlay.getBounds()).workArea;
+const panelSize = () => clampSize(config.size, workArea());
 const progressKey = () => `${config.character}|${config.buildId}`;
 const progress = (): Progress => ({ ...newProgress(), ...config.progress[progressKey()] });
 
@@ -56,6 +57,7 @@ function overlayState(): OverlayState {
   return {
     language: config.language,
     unlocked,
+    size: panelSize(),
     unlockKey: config.unlockKey,
     problem: !logFound ? 'noLog' : !current || !config.character ? 'setup' : null,
     character: config.character,
@@ -149,7 +151,7 @@ function startPosition(): { x: number; y: number } {
   const saved = config.position;
   if (saved) {
     const { workArea } = screen.getDisplayNearestPoint(saved);
-    const visible = saved.x + WIDTH > workArea.x && saved.x < workArea.x + workArea.width
+    const visible = saved.x + config.size.width > workArea.x && saved.x < workArea.x + workArea.width
       && saved.y >= workArea.y && saved.y < workArea.y + workArea.height;
     if (visible) return saved;
   }
@@ -159,7 +161,7 @@ function startPosition(): { x: number; y: number } {
 
 function createOverlay(): void {
   overlay = new BrowserWindow({
-    ...startPosition(), width: WIDTH, height: 120,
+    ...startPosition(), width: config.size.width, height: 120,
     frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false,
     skipTaskbar: true, focusable: false, alwaysOnTop: true, hasShadow: false, show: false, title: 'PoE Overlay',
     webPreferences,
@@ -210,8 +212,14 @@ function registerIpc(): void {
   ipcMain.on('overlay-ready', render);
   ipcMain.on('height', (_event, height: number) => {
     const { x, y } = overlay.getBounds();
-    overlay.setBounds({ x, y, width: WIDTH, height: Math.min(Math.max(Math.ceil(height), 40), MAX_HEIGHT) });
+    const size = panelSize();
+    overlay.setBounds({ x, y, width: size.width, height: Math.min(Math.max(Math.ceil(height), 40), size.height ?? DEFAULT_MAX_HEIGHT) });
   });
+  ipcMain.on('resize', (_event, size: PanelSize | null) => {
+    config.size = clampSize(size ?? DEFAULT_SIZE, workArea());
+    render();
+  });
+  ipcMain.on('save-size', () => saveConfig(configPath, config));
   ipcMain.on('toggle-tip', (_event, id: string) => changeProgress((p) => toggleDone(p, id)));
   ipcMain.on('set-phase', (_event, phase: number) => changeProgress((p, b) => setPhase(p, b, phase)));
   ipcMain.on('clear-late', () => changeProgress((p) => finishPreviousPhases(p, tips)));
@@ -246,7 +254,7 @@ async function start(): Promise<void> {
     language: app.getLocale().startsWith('pt') ? 'pt' : 'en',
     logPath: '',
     buildDir: join(app.getPath('documents'), 'My Games', 'Path of Exile 2', 'BuildPlanner'),
-    buildId: '', character: '', toggleKey: 'Control+F9', unlockKey: 'Control+F10', position: null, progress: {}, progressVersion: 2,
+    buildId: '', character: '', toggleKey: 'Control+F9', unlockKey: 'Control+F10', position: null, size: DEFAULT_SIZE, progress: {}, progressVersion: 2,
   });
   config.logPath ||= await findLog();
   registerIpc();

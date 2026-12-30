@@ -1,4 +1,5 @@
 import { UI } from '../core/i18n.ts';
+import { DEFAULT_MAX_HEIGHT } from '../core/size.ts';
 import { CATEGORIES } from '../core/tips.ts';
 import type { Api, OverlayState, TipItem } from '../shared.ts';
 
@@ -7,8 +8,10 @@ declare const api: Api;
 const TABS = [...CATEGORIES, 'passives'] as const;
 const LOCKED_TIPS = 4;
 const LOCKED_DETAILS = 3;
+const RESIZE_SLACK = 12;
 const NOTICE_MS = 6000;
 const panel = document.querySelector<HTMLElement>('#panel')!;
+const grip = document.querySelector<HTMLElement>('#grip')!;
 
 let state: OverlayState;
 let category: (typeof TABS)[number] = 'skills';
@@ -104,19 +107,19 @@ function plannerGuide(): HTMLElement {
   return el('p', 'guide', t.planner, el('b', '', state.phases[viewed]?.fileName ?? ''), t.plannerResult);
 }
 
-function lockedBody(tips: TipItem[]): HTMLElement[] {
+function lockedBody(tips: TipItem[], limit: number): HTMLElement[] {
   if (category === 'passives') return [plannerGuide()];
   const t = UI[state.language];
   const open = tips.filter(isOpen);
   const next = tips.find((tip) => tip.status === 'level');
   const late = state.phases.slice(0, state.phase).reduce((sum, _phase, index) => sum + openIn(index), 0);
   const notes: string[] = [];
-  if (open.length > LOCKED_TIPS) notes.push(`+${open.length - LOCKED_TIPS} ${t.more}`);
+  if (open.length > limit) notes.push(`+${open.length - limit} ${t.more}`);
   if (late) notes.push(`${t.late}: ${late}`);
   return [
-    ...open.slice(0, LOCKED_TIPS).map((tip) => tipNode(tip, LOCKED_DETAILS)),
+    ...open.slice(0, limit).map((tip) => tipNode(tip, LOCKED_DETAILS)),
     ...(open.length ? [] : [el('p', 'hint', tips.length ? (next ? t.later : t.allDone) : t.empty)]),
-    ...(next && open.length < LOCKED_TIPS ? [tipNode(next, LOCKED_DETAILS)] : []),
+    ...(next && open.length < limit ? [tipNode(next, LOCKED_DETAILS)] : []),
     ...(notes.length ? [el('p', 'hint', `${notes.join(' · ')} · ${state.unlockKey}`)] : []),
   ];
 }
@@ -158,18 +161,50 @@ function noticeBar(): HTMLElement[] {
 function draw(): void {
   const list = panel.querySelector('.list');
   const scroll = list?.scrollTop ?? 0;
+  const { width, height } = state.size;
   panel.className = state.unlocked ? 'unlocked' : '';
+  panel.style.width = `${width}px`;
+  panel.style.maxHeight = `${height ?? DEFAULT_MAX_HEIGHT}px`;
+  // Destravado, a altura escolhida aparece inteira; travado, o painel encolhe até o conteúdo.
+  panel.style.height = state.unlocked && height !== null ? `${height}px` : '';
+  grip.title = UI[state.language].resize;
   if (state.problem) {
     panel.replaceChildren(header(), el('p', 'hint', UI[state.language][state.problem]));
   } else {
     const phaseTips = state.phases[viewed]?.tips ?? [];
     const tips = phaseTips.filter((tip) => tip.category === category);
-    const body = el('div', 'list', ...(state.unlocked ? unlockedBody(tips) : lockedBody(tips)));
+    const body = el('div', 'list', ...(state.unlocked ? unlockedBody(tips) : lockedBody(tips, LOCKED_TIPS)));
     panel.replaceChildren(header(), ...(state.unlocked ? [actRow()] : []), categoryRow(phaseTips), body, ...noticeBar());
+    // Travado não dá para rolar: mostra só as dicas que cabem e conta o resto.
+    for (let limit = LOCKED_TIPS - 1; !state.unlocked && limit > 0 && body.scrollHeight > body.clientHeight; limit--) {
+      body.replaceChildren(...lockedBody(tips, limit));
+    }
     body.scrollTop = scroll;
   }
   api.setHeight(panel.offsetHeight);
 }
+
+grip.onpointerdown = (down) => {
+  if (down.button !== 0) return;
+  const start = { width: panel.offsetWidth, height: panel.offsetHeight, chosen: state.size.height };
+  let vertical = false;
+  grip.setPointerCapture(down.pointerId);
+  grip.onpointermove = (move) => {
+    const dy = move.screenY - down.screenY;
+    // Alargar o painel não deve fixar a altura por causa de um tremor da mão.
+    vertical ||= Math.abs(dy) > RESIZE_SLACK;
+    api.resize({ width: start.width + move.screenX - down.screenX, height: vertical ? start.height + dy : start.chosen });
+  };
+  grip.onlostpointercapture = () => {
+    grip.onpointermove = null;
+    grip.onlostpointercapture = null;
+    api.saveSize();
+  };
+};
+grip.ondblclick = () => {
+  api.resize(null);
+  api.saveSize();
+};
 
 api.onOverlay((next) => {
   // Travado, o painel sempre mostra a fase atual; destravado, respeita o ato consultado.

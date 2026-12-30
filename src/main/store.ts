@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Language } from '../core/i18n.ts';
+import type { PanelSize } from '../core/size.ts';
 import { splitSupports, type Progress } from '../core/progress.ts';
 
 export interface Config {
@@ -12,6 +13,7 @@ export interface Config {
   toggleKey: string;
   unlockKey: string;
   position: { x: number; y: number } | null;
+  size: PanelSize;
   progress: Record<string, Progress>;
   progressVersion: 2;
 }

@@ -15,9 +15,11 @@ Ele lê o log do jogo (`Client.txt`) e os arquivos `.build`. Os dados ficam no s
 | Atalho | O que faz |
 |---|---|
 | `Ctrl+F9` | Mostra ou esconde o painel |
-| `Ctrl+F10` | Libera o painel para mover, trocar de aba, marcar dicas e abrir as configurações (⚙) |
+| `Ctrl+F10` | Libera o painel para mover, redimensionar, trocar de aba, marcar dicas e abrir as configurações (⚙) |
 
 Com o painel liberado, escolha o ato e a aba (Skills, Suportes, Equipamentos, Bônus ou Passivas). Clicar numa dica marca como feita; clicar de novo desmarca. Ao travar, o painel volta ao ato atual e mantém a aba escolhida.
+
+Para mudar o tamanho, libere o painel e arraste o canto inferior direito. Clicar duas vezes nesse canto volta ao tamanho padrão.
 
 Para recomeçar, use **Resetar progresso** nas configurações. Ele apaga as dicas marcadas do personagem na build atual e lê de novo o ato e os pontos de missão do log.
 
