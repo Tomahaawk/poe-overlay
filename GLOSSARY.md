@@ -29,8 +29,12 @@ A **Fase** em que o **Personagem Ativo** está, que pode ser diferente da **Fase
 _Avoid_: Fase vista, ato selecionado
 
 **Categoria**:
-O tipo de assunto de uma **Dica**: skills, suportes ou equipamentos. As passivas não têm **Dicas**: ficam com o **Planner Nativo**.
+O tipo de assunto de uma **Dica**: skills, suportes, equipamentos ou bônus. As passivas não têm **Dicas**: ficam com o **Planner Nativo**.
 _Avoid_: Aba, seção
+
+**Bônus Permanente**:
+Uma recompensa da campanha que melhora o personagem para sempre e que é igual para qualquer **Build**.
+_Avoid_: Buff, recompensa de missão
 
 **Dica Atrasada**:
 Uma **Dica** de uma **Fase** anterior que o jogador ainda não marcou como feita.

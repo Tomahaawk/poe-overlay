@@ -5,7 +5,7 @@ import { groupBuilds, parseBuildFile, type Build, type ParsedFile } from '../cor
 import { tipText } from '../core/i18n.ts';
 import { isSafeShortcut } from '../core/keys.ts';
 import { LogHistory, parseLine } from '../core/log.ts';
-import { finishPreviousPhases, newProgress, reachAct, setPhase, tipStatuses, toggleDone, type Progress } from '../core/progress.ts';
+import { applyPoints, finishPreviousPhases, newProgress, reachAct, setPhase, tipStatuses, toggleDone, type Progress } from '../core/progress.ts';
 import { categoryOf, generateTips, type Tip } from '../core/tips.ts';
 import type { OverlayState, SettingsForm, SettingsState, TipItem } from '../shared.ts';
 import { findLog } from './detect.ts';
@@ -100,11 +100,9 @@ async function loadLog(): Promise<void> {
       const event = parseLine(line);
       if (!event) continue;
       history.add(event);
-      if (!live) continue;
-      if (event.type === 'area') changeProgress((p, b) => reachAct(p, b, event.act));
-      else changed = true;
+      changed = true;
     }
-    if (changed) render();
+    if (live && changed) followLog();
   });
   tail = next;
   try {
@@ -117,10 +115,9 @@ async function loadLog(): Promise<void> {
   next.follow();
 }
 
-/** Avança para o ato que o personagem alcançou enquanto o app não estava acompanhando. */
-function catchUp(): void {
-  const act = history.get(config.character)?.act ?? null;
-  changeProgress((p, b) => reachAct(p, b, act));
+/** Aplica ao progresso o ato e os pontos de missão que o log mostra para o personagem. */
+function followLog(): void {
+  changeProgress((p, b) => applyPoints(reachAct(p, b, history.actOf(config.character)), history.pointsOf(config.character, p.pointsUntil)));
   render();
 }
 
@@ -206,7 +203,7 @@ async function applySettings(form: SettingsForm): Promise<void> {
   await loadBuilds();
   if (logChanged || !logFound) await loadLog();
   registerKeys();
-  catchUp();
+  followLog();
 }
 
 function registerIpc(): void {
@@ -233,7 +230,7 @@ function registerIpc(): void {
   ipcMain.handle('reset-progress', () => {
     delete config.progress[progressKey()];
     saveConfig(configPath, config);
-    catchUp();
+    followLog();
   });
   ipcMain.handle('browse', async (_event, kind: 'log' | 'builds') => {
     const result = await dialog.showOpenDialog(kind === 'log'
@@ -256,7 +253,7 @@ async function start(): Promise<void> {
   await Promise.all([loadBuilds(), loadLog()]);
   createOverlay();
   registerKeys();
-  catchUp();
+  followLog();
   if (!logFound || !build() || !config.character || badKeys.length) openSettings();
 }
 

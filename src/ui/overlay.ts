@@ -135,7 +135,7 @@ function unlockedBody(tips: TipItem[]): HTMLElement[] {
     ...section(t.done, withStatus('done')),
     ...section(t.replaced, withStatus('replaced')),
   );
-  if (viewed === state.phase && state.phases.some((_phase, index) => index < state.phase && openIn(index))) {
+  if (category !== 'bonuses' && viewed === state.phase && state.phases.some((_phase, index) => index < state.phase && state.phases[index]!.tips.some((tip) => isOpen(tip) && tip.category !== 'bonuses'))) {
     nodes.push(button('wide', () => api.clearLate(), t.clearLate));
   }
   return nodes;

@@ -1,17 +1,21 @@
 import type { Build } from './build.ts';
-import type { Tip } from './tips.ts';
+import { BONUSES } from './bonuses.ts';
+import type { PointsGain } from './log.ts';
+import { bonusId, type Tip } from './tips.ts';
 
 export interface Progress {
   phase: number;
   /** Maior ato já visto; só um ato maior avança a fase, então a escolha manual é respeitada. */
   seenAct: number;
   done: string[];
+  /** Horário do último ganho de pontos lido, para não remarcar o que o jogador desmarcou. */
+  pointsUntil: string;
 }
 
 /** `level`: espera um nível maior. `replaced`: uma dica mais nova já cobre o mesmo assunto. */
 export type TipStatus = 'open' | 'level' | 'done' | 'replaced';
 
-export const newProgress = (): Progress => ({ phase: 0, seenAct: 0, done: [] });
+export const newProgress = (): Progress => ({ phase: 0, seenAct: 0, done: [], pointsUntil: '' });
 
 export function reachAct(progress: Progress, build: Build, act: number | null): Progress {
   if (act === null || act <= progress.seenAct) return progress;
@@ -30,8 +34,23 @@ export function toggleDone(progress: Progress, tipId: string): Progress {
   return { ...progress, done };
 }
 
+/** Marca os bônus que o log mostra terem sido ganhos. */
+export function applyPoints(progress: Progress, gains: PointsGain[]): Progress {
+  const last = gains.at(-1);
+  if (!last) return progress;
+  const done = new Set(progress.done);
+  for (const { act, place } of gains) {
+    const open = BONUSES.filter((bonus) => bonus.points && bonus.act === act && !done.has(bonusId(bonus)));
+    // Longe do local do bônus, como na entrega de uma missão na cidade, só marca se não houver dúvida de qual foi.
+    const earned = open.find(({ area }) => area === place) ?? (open.length === 1 ? open[0] : undefined);
+    if (earned) done.add(bonusId(earned));
+  }
+  return { ...progress, done: [...done], pointsUntil: last.time };
+}
+
+/** Não inclui os bônus: são fáceis de esquecer, então cada um é marcado à parte. */
 export function finishPreviousPhases(progress: Progress, tips: Tip[]): Progress {
-  const previous = tips.filter((tip) => tip.phase < progress.phase).map((tip) => tip.id);
+  const previous = tips.filter((tip) => tip.kind !== 'bonus' && tip.phase < progress.phase).map((tip) => tip.id);
   return { ...progress, done: [...new Set([...progress.done, ...previous])] };
 }
 

@@ -4,7 +4,8 @@ import { LogHistory, actOfArea, parseLine } from '../src/core/log.ts';
 import { groupBuilds, parseBuildFile, stripMarkup } from '../src/core/build.ts';
 import { gemName } from '../src/core/names.ts';
 import { generateTips } from '../src/core/tips.ts';
-import { finishPreviousPhases, newProgress, reachAct, setPhase, splitSupports, tipStatuses, toggleDone } from '../src/core/progress.ts';
+import { BONUSES } from '../src/core/bonuses.ts';
+import { applyPoints, finishPreviousPhases, newProgress, reachAct, setPhase, splitSupports, tipStatuses, toggleDone } from '../src/core/progress.ts';
 
 const P = '2026/12/28 22:44:41 857482375 3ef23181 [INFO Client 38776] ';
 const level = (name: string, n: number) => parseLine(`${P}: ${name} (Witch) is now level ${n}`)!;
@@ -109,10 +110,54 @@ test('largar a skill encerra a dica antiga, e troca de suportes não', () => {
 
 test('concluir atos anteriores não mexe no atual', () => {
   const p = finishPreviousPhases(reachAct(newProgress(), build, 2), tips);
-  assert.ok(tips.every((t) => p.done.includes(t.id) === (t.phase === 0)));
+  assert.ok(tips.every((t) => p.done.includes(t.id) === (t.phase === 0 && t.kind !== 'bonus')));
 });
 
 test('progresso da versão 0.1 mantém os suportes marcados', () => {
   const p = splitSupports({ ...newProgress(), done: ['A|skill:x', 'A|passives'] });
   assert.deepEqual(p.done, ['A|skill:x', 'A|passives', 'A|supports:x']);
+});
+
+const at = (time: string, text: string) => parseLine(`2026/12/28 ${time} 1 3ef23181 [INFO Client 1] ${text}`);
+const read = (...events: ReturnType<typeof parseLine>[]) => {
+  const history = new LogHistory();
+  for (const event of events) if (event) history.add(event);
+  return history;
+};
+const scene = (name: string) => at('10:00:00', `[SCENE] Set Source [${name}]`);
+const gained = (time: string) => at(time, ': You have received 2 Passive Skill Points.');
+
+test('ato atual vale mesmo sem level-up depois da troca', () => {
+  assert.equal(read(area('G2_1'), level('Eu', 33), area('G3_1')).actOf('Eu'), 3);
+});
+
+test('membro do grupo não toma o lugar de quem está jogando, e outro personagem sim', () => {
+  const joined = at('10:00:00', ': Amigo has joined the area.');
+  assert.equal(read(joined, area('G2_1'), level('Eu', 33), level('Amigo', 33), area('G3_1')).actOf('Eu'), 3);
+  assert.equal(read(area('G1_2'), level('Eu', 5), area('G4_1'), level('Outro', 50), area('G5_1')).actOf('Eu'), 1);
+});
+
+test('pontos de missão guardam ato e local, sem confundir com o mapa ou os de conjunto de armas', () => {
+  const history = read(level('Eu', 10), area('G1_7'), scene('Hunting Grounds'), scene('Act 1'), scene('(null)'), gained('10:00:01'),
+    at('10:00:01', ': You have received 2 Weapon Set Passive Skill Points.'));
+  assert.deepEqual(history.pointsOf('Eu', '').map(({ act, place }) => [act, place]), [[1, 'Hunting Grounds']]);
+  assert.deepEqual(history.pointsOf('Eu', '2026/12/28 10:00:01'), []);
+  assert.deepEqual(history.pointsOf('Outro', ''), []);
+});
+
+test('ganho de pontos marca o bônus do local e, na cidade, só o que não deixa dúvida', () => {
+  const gain = (place: string, time = '1') => ({ time, act: 1, place });
+  assert.deepEqual(applyPoints(newProgress(), [gain('Clearfell Encampment')]).done, []);
+  const p = applyPoints(newProgress(), [gain('Hunting Grounds'), gain('Clearfell Encampment', '2')]);
+  assert.deepEqual(p.done, ['bonus:crowbell', 'bonus:una']);
+  assert.equal(p.pointsUntil, '2');
+  assert.equal(applyPoints(p, []), p);
+});
+
+test('bônus aparecem na fase do seu ato, sem id repetido, e somam 24 pontos', () => {
+  const shown = tips.filter((tip) => tip.kind === 'bonus');
+  assert.ok(shown.every((tip) => tip.bonus.act === build.phases[tip.phase]!.act));
+  assert.equal(shown.length, BONUSES.filter(({ act }) => act <= 2).length);
+  assert.equal(new Set(BONUSES.map(({ id }) => id)).size, BONUSES.length);
+  for (const act of [1, 2, 3, 4, 5, 6]) assert.equal(BONUSES.filter((b) => b.act === act && b.points).length, 2);
 });
