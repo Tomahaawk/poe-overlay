@@ -14,6 +14,7 @@ import { loadConfig, saveConfig, type Config } from './store.ts';
 import { Tail } from './tail.ts';
 
 const MARGIN = 16;
+const RELOAD_MS = 3000;
 
 let config: Config;
 let configPath: string;
@@ -175,7 +176,10 @@ function createOverlay(): void {
   });
   overlay.on('closed', () => app.quit());
   overlay.once('ready-to-show', () => overlay.showInactive());
-  void overlay.loadFile(join(import.meta.dirname, 'overlay.html'));
+  const load = () => void overlay.loadFile(join(import.meta.dirname, 'overlay.html'));
+  // Sem isto, a queda do processo que desenha o painel deixa uma janela vazia até reabrir o app.
+  overlay.webContents.on('render-process-gone', () => setTimeout(() => { if (!overlay.isDestroyed()) load(); }, RELOAD_MS));
+  load();
 }
 
 function openSettings(): void {

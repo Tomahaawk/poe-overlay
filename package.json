@@ -1,6 +1,6 @@
 {
   "name": "poe-overlay",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Overlay para Path of Exile 2 que mostra o que fazer agora para seguir uma build",
   "private": true,
   "type": "module",
@@ -23,6 +23,7 @@
       "output": "release"
     },
     "portable": {
+      "unpackDirName": true,
       "artifactName": "PoE-Overlay-${version}.exe"
     }
   },
